@@ -71,6 +71,34 @@ Manual inspection of the 6 largest F1 gaps separated **true retrieval failures**
 
 ---
 
+### Stage D: Zero-Training Retrieval Mitigation (Hybrid 4-Way RRF + Language Interleaving)
+
+To test whether breaking same-language pull and restoring lexical entity anchoring closes the end-to-end gap without retraining, we evaluated Reciprocal Rank Fusion (RRF, $k=60$) across `BM25` and `BGE-M3` (both `native` and `en` queries) combined with native/English interleaving (`Balanced_Hybrid4Way`).
+
+#### Retrieval Mitigation (`multi_retrieval`: `de` $n=164$, `zh` $n=40$)
+
+| Method | `de` `R@5` | `de` `R@10` | `de` `SplitBoth@10` | `zh` `R@5` | `zh` `R@10` | `zh` `SplitBoth@10` |
+|---|---:|---:|---:|---:|---:|---:|
+| **BGE-M3 (`native` baseline)** | 0.3598 | 0.4848 | 0.2903 | 0.4875 | 0.6125 | 0.2353 |
+| **Dual-Query BGE RRF** | 0.3780 | 0.4970 | 0.2581 | 0.4875 | 0.6250 | 0.2941 |
+| **Hybrid 4-Way RRF (`BM25 + BGE`)** | **0.4085** | 0.5427 | **0.3226** | 0.5125 | **0.6250** | **0.3529** |
+| **Balanced Hybrid 4-Way (Interleaved)** | 0.4055 | **0.5701** | **0.3226** | **0.5375** | 0.6125 | **0.3529** |
+
+*Key insight:* Dense dual-query fusion alone over-corrects toward English (`SameLang@5` drops to `0.27–0.28`), hurting `zh` `MRR@10` and `de` `SplitBoth@10`. Adding `BM25` restores exact entity/date anchoring, lifting `zh` `SplitBoth@10` by **+50% relative** (`0.2353 → 0.3529`).
+
+#### End-to-End Verification (`Balanced_Hybrid4Way` + `Qwen2.5-7B-Instruct`)
+
+| Slice | `BGE-M3` F1 | `Balanced Hybrid 4-Way` F1 | `Oracle Only` F1 | Gain vs. `BGE-M3` | % Oracle Gap Closed |
+|---|---:|---:|---:|---:|---:|
+| **German (`de`) — All ($n=20$)** | 0.3973 | **0.4378** | 0.4545 | `+0.0405` ($p=0.4204$) | **70.8%** |
+| **German (`de`) — Split Only ($n=15$)** | 0.3915 | **0.4577** | 0.4634 | `+0.0662` ($p=0.1730$) | **92.1%** |
+| **Chinese (`zh`) — All ($n=19$)** | 0.4426 | **0.4739** | 0.5992 | `+0.0593` ($p=0.4653$) | **20.0%** |
+| **Chinese (`zh`) — Split Only ($n=15$)** | 0.4683 | **0.5588** | 0.6547 | **`+0.0906`** ($p=0.1514$) | **48.6%** |
+
+*Paired Wilcoxon Tests (`Oracle Only` vs. `Balanced Hybrid 4-Way`):*
+* **German (`de`):** Residual gap is negligible (`+0.0057` on split-evidence, $p = 0.7776$)—statistically indistinguishable from Oracle.
+* **Chinese (`zh`):** A statistically significant residual gap persists (`+0.1135` overall, **$p = 0.0036$**; `+0.0959` split-only, **$p = 0.0231$**), closely matching Chinese's Stage B distractor-sensitivity drop (`-0.0965` F1).
+
 ## Limitations & Planned Extensions
 
 * **Pilot scale:** Stage B/C evaluated $n=40$ examples; scaling to the full `multi_retrieval` dev set (and adding Arabic `ar` and Spanish `es`) is the immediate next step.
